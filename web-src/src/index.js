@@ -9,8 +9,6 @@
   var windEl = document.getElementById("wind");
   var humidityEl = document.getElementById("humidity");
   var conditionEl = document.getElementById("condition");
-  var placeNameEl = document.getElementById("placeName");
-  var placeMetaEl = document.getElementById("placeMeta");
 
   function setMessage(text, type) {
     messageEl.textContent = text;
@@ -55,113 +53,88 @@
     return map[code] || "Unknown";
   }
 
-  function getWeather(lat, lon) {
-    var url =
-      "https://api.open-meteo.com/v1/forecast" +
-      "?latitude=" + lat +
-      "&longitude=" + lon +
-      "&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code" +
-      "&timezone=auto";
-
-    return fetch(url).then(function (res) {
-      if (!res.ok) throw new Error("Weather API failed");
-      return res.json();
-    });
-  }
-
-  function reverseGeocode(lat, lon) {
-    var url =
-      "https://nominatim.openstreetmap.org/reverse?format=jsonv2" +
-      "&lat=" + encodeURIComponent(lat) +
-      "&lon=" + encodeURIComponent(lon) +
-      "&addressdetails=1";
+  function getCoordinatesFromPincode(pincode) {
+    var url = "https://nominatim.openstreetmap.org/search?postalcode=" +
+      encodeURIComponent(pincode) +
+      "&country=India&format=jsonv2&limit=1";
 
     return fetch(url, {
       headers: {
         "Accept": "application/json"
       }
-    }).then(function (res) {
-      if (!res.ok) throw new Error("Reverse geocoding failed");
-      return res.json();
-    });
-  }
-
-  function getPincodeCoordinates(pincode) {
-    return fetch("https://api.postalpincode.in/pincode/" + encodeURIComponent(pincode))
+    })
       .then(function (res) {
+        if (!res.ok) throw new Error("Failed to fetch coordinates");
         return res.json();
       })
       .then(function (data) {
-        if (!data[0] || data[0].Status !== "Success" || !data[0].PostOffice || !data[0].PostOffice.length) {
-          throw new Error("Invalid pincode");
+        if (!data || !data.length) {
+          throw new Error("No coordinates found for this pincode");
         }
 
-        var place = data[0].PostOffice[0];
-        var query = place.District + ", " + place.State + ", India";
-
-        return fetch(
-          "https://geocoding-api.open-meteo.com/v1/search?name=" +
-            encodeURIComponent(query) +
-            "&count=1&language=en&format=json"
-        ).then(function (res) {
-          if (!res.ok) throw new Error("Geocoding failed");
-          return res.json();
-        }).then(function (geo) {
-          if (!geo.results || !geo.results.length) {
-            throw new Error("Coordinates not found");
-          }
-
-          return {
-            latitude: geo.results[0].latitude,
-            longitude: geo.results[0].longitude,
-            placeLabel: place.Name || geo.results[0].name,
-            metaLabel: (place.District || geo.results[0].admin2 || "") + ", " + (place.State || geo.results[0].admin1 || "")
-          };
-        });
+        return {
+          latitude: parseFloat(data[0].lat),
+          longitude: parseFloat(data[0].lon)
+        };
       });
   }
 
-  function getDeviceLocation() {
+  // NEW: get current location pincode
+  function getPincodeFromCurrentLocation() {
     return new Promise(function (resolve, reject) {
       if (!navigator.geolocation) {
-        reject(new Error("Geolocation is not supported in this browser"));
+        reject(new Error("Geolocation is not supported by this browser"));
         return;
       }
 
       navigator.geolocation.getCurrentPosition(
         function (position) {
-          resolve({
-            latitude: position.coords.latitude,
-            longitude: position.coords.longitude
-          });
+          var lat = position.coords.latitude;
+          var lon = position.coords.longitude;
+
+          var url =
+            "https://nominatim.openstreetmap.org/reverse?lat=" +
+            lat +
+            "&lon=" +
+            lon +
+            "&format=jsonv2";
+
+          fetch(url, {
+            headers: {
+              "Accept": "application/json"
+            }
+          })
+            .then(function (res) {
+              if (!res.ok) throw new Error("Failed to fetch current location pincode");
+              return res.json();
+            })
+            .then(function (data) {
+              var postcode = data && data.address && data.address.postcode;
+              if (!postcode) {
+                throw new Error("Could not find pincode for current location");
+              }
+              resolve(postcode);
+            })
+            .catch(reject);
         },
         function () {
-          reject(new Error("Location permission denied"));
-        },
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+          reject(new Error("Location access denied"));
+        }
       );
     });
   }
 
-  function updateUI(placeLabel, metaLabel, weatherData) {
-    var current = weatherData.current;
+  function getWeather(lat, lon) {
+    var url =
+      "https://api.open-meteo.com/v1/forecast?latitude=" +
+      lat +
+      "&longitude=" +
+      lon +
+      "&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code&timezone=auto";
 
-    placeNameEl.textContent = placeLabel || "Current location";
-    placeMetaEl.textContent = metaLabel || "";
-
-    tempEl.textContent = current.temperature_2m + "°C";
-    feelsLikeEl.textContent = current.apparent_temperature + "°C";
-    windEl.textContent = current.wind_speed_10m + " km/h";
-    humidityEl.textContent = current.relative_humidity_2m + "%";
-    conditionEl.textContent = weatherDescription(current.weather_code);
-
-    setMessage("Weather loaded successfully", "success");
-    showResult(true);
-  }
-
-  function loadWeatherByCoords(coords, placeLabel, metaLabel) {
-    return getWeather(coords.latitude, coords.longitude).then(function (weatherData) {
-      updateUI(placeLabel, metaLabel, weatherData);
+    return fetch(url).then(function (res) {
+      if (!res.ok) throw new Error("Failed to fetch weather");
+      return res.json();
     });
   }
 
@@ -170,46 +143,40 @@
 
     var pincode = pincodeInput.value.trim();
 
-    showResult(false);
     setMessage("Fetching weather...", "loading");
+    showResult(false);
 
-    if (pincode) {
-      if (!/^\d{6}$/.test(pincode)) {
-        setMessage("Enter a valid 6-digit pincode", "error");
-        return;
-      }
+    var pincodePromise = pincode
+      ? Promise.resolve(pincode)
+      : getPincodeFromCurrentLocation();
 
-      getPincodeCoordinates(pincode)
-        .then(function (data) {
-          return loadWeatherByCoords(
-            { latitude: data.latitude, longitude: data.longitude },
-            data.placeLabel,
-            data.metaLabel
-          );
-        })
-        .catch(function (err) {
-          setMessage(err.message || "Something went wrong", "error");
-        });
-
-      return;
-    }
-
-    getDeviceLocation()
+    pincodePromise
+      .then(function (finalPincode) {
+        return getCoordinatesFromPincode(finalPincode);
+      })
       .then(function (coords) {
-        return reverseGeocode(coords.latitude, coords.longitude).then(function (geo) {
-          var address = geo.address || {};
-          var pincodeText = address.postcode ? "Pincode: " + address.postcode : "Current location";
-          var metaText = [
-            address.city || address.town || address.village || address.suburb || "",
-            address.state || "",
-            address.country || ""
-          ].filter(Boolean).join(", ");
-
-          return loadWeatherByCoords(coords, pincodeText, metaText);
+        return getWeather(coords.latitude, coords.longitude).then(function (weatherData) {
+          return {
+            coords: coords,
+            weatherData: weatherData
+          };
         });
       })
+      .then(function (data) {
+        var current = data.weatherData.current;
+
+        tempEl.textContent = current.temperature_2m + "°C";
+        feelsLikeEl.textContent = current.apparent_temperature + "°C";
+        windEl.textContent = current.wind_speed_10m + " km/h";
+        humidityEl.textContent = current.relative_humidity_2m + "%";
+        conditionEl.textContent = weatherDescription(current.weather_code);
+
+        setMessage("Weather loaded successfully", "success");
+        showResult(true);
+      })
       .catch(function (err) {
-        setMessage(err.message || "Could not get device location", "error");
+        setMessage(err.message || "Something went wrong", "error");
+        showResult(false);
       });
   });
 })();
