@@ -1,0 +1,140 @@
+body {
+  margin: 0;
+  font-family: "Segoe UI", Tahoma, sans-serif;
+  /* background: linear-gradient(135deg, #4facfe, #00f2fe); */
+  color: #1f2937;
+}
+
+/* Center container */
+.app {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Card */
+.card {
+  width: 380px;
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 20px;
+  padding: 25px;
+  box-shadow: 0 15px 40px rgba(0, 0, 0, 0.2);
+  text-align: center;
+}
+
+/* Title */
+h1 {
+  margin-bottom: 10px;
+  color: #0f172a;
+}
+
+/* Input section */
+.form label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.row {
+  display: flex;
+  gap: 10px;
+}
+
+input {
+  flex: 1;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  font-size: 14px;
+}
+
+input:focus {
+  outline: none;
+  border-color: #4facfe;
+  box-shadow: 0 0 6px rgba(79, 172, 254, 0.5);
+}
+
+/* Button */
+button {
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: none;
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  color: white;
+  font-weight: bold;
+  cursor: pointer;
+  transition: 0.3s;
+}
+
+button:hover {
+  transform: scale(1.05);
+  opacity: 0.9;
+}
+
+/* Messages */
+.message {
+  margin-top: 12px;
+  font-weight: 500;
+}
+
+.message.error {
+  color: #dc2626;
+}
+
+.message.success {
+  color: #16a34a;
+}
+
+.message.loading {
+  color: #2563eb;
+}
+
+/* Result section */
+.result {
+  margin-top: 20px;
+}
+
+.hidden {
+  display: none;
+}
+
+/* Weather cards */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin-top: 15px;
+}
+
+.tile {
+  background: linear-gradient(135deg, #fdfbfb, #ebedee);
+  border-radius: 15px;
+  padding: 15px;
+  box-shadow: 0 6px 15px rgba(0,0,0,0.1);
+  transition: 0.3s;
+}
+
+.tile:hover {
+  transform: translateY(-4px);
+}
+
+.tile span {
+  font-size: 13px;
+  color: #64748b;
+}
+
+.tile strong {
+  display: block;
+  font-size: 18px;
+  margin-top: 5px;
+  color: #111827;
+}
+
+/* Weather condition */
+.condition {
+  margin-top: 15px;
+  font-size: 18px;
+  font-weight: bold;
+  color: #4f46e5;
+}
